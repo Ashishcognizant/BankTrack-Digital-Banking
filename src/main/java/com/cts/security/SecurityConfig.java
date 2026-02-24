@@ -14,7 +14,9 @@ import org.springframework.security.web.SecurityFilterChain;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final JwtAuthFilter jwtAuthFilter; // must be a Spring bean and extend OncePerRequestFilter
+    private final JwtAuthFilter jwtAuthFilter;                // your existing JWT filter
+    private final RestAuthEntryPoint authEntryPoint;          // NEW: 401 for unauthenticated
+    private final RestAccessDeniedHandler accessDeniedHandler; // NEW: 403 for forbidden
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -28,6 +30,12 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                 .anyRequest().authenticated()
+            )
+
+            // Map security exceptions to clean JSON responses
+            .exceptionHandling(eh -> eh
+                .authenticationEntryPoint(authEntryPoint)   // 401 if not logged in / invalid token
+                .accessDeniedHandler(accessDeniedHandler)   // 403 if logged in but not allowed
             );
 
         // Place JWT filter before a filter that always exists in the chain

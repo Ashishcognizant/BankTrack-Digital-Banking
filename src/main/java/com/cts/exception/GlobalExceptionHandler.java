@@ -2,6 +2,7 @@ package com.cts.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -13,7 +14,7 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // Common response body builder
+    /** Build a consistent JSON response body */
     private Map<String, Object> body(HttpStatus status, String message) {
         return Map.of(
                 "timestamp", Instant.now().toString(),
@@ -24,8 +25,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Bean validation errors: @Valid / @Validated
-     * Returns: 400 Bad Request
+     * 400 — Bean validation errors (@Valid / @Validated)
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<?> validation(MethodArgumentNotValidException ex) {
@@ -48,8 +48,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Bad inputs / preconditions not met (client errors).
-     * Returns: 400 Bad Request
+     * 400 — Bad input / precondition failures
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<?> illegalArgument(IllegalArgumentException ex) {
@@ -59,8 +58,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Business rule violation: correct resource, wrong state (e.g., Closed/Frozen account).
-     * Returns: 409 Conflict
+     * 409 — Business rule violation (e.g., account not Active)
      */
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<?> illegalState(IllegalStateException ex) {
@@ -70,8 +68,8 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Insufficient funds for withdraw/transfer.
-     * Returns: 422 Unprocessable Entity
+     * 422 — Insufficient funds for withdraw/transfer
+     * Ensure you have com.cts.exception.InsufficientFundsException in your project.
      */
     @ExceptionHandler(InsufficientFundsException.class)
     public ResponseEntity<?> insufficientFunds(InsufficientFundsException ex) {
@@ -81,10 +79,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * NOT FOUND — support BOTH:
-     * 1) com.cts.exception.AccountNotFoundException (your custom)
-     * 2) javax.security.auth.login.AccountNotFoundException (JDK)
-     * Returns: 404 Not Found
+     * 404 — Account not found (supports both your custom and JDK exception)
      */
     @ExceptionHandler({
             com.cts.exception.AccountNotFoundException.class,
@@ -97,12 +92,22 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Fallback handler for uncaught exceptions.
-     * Returns: 500 Internal Server Error
+     * 403 — Access denied (if it propagates beyond filter chain)
+     * Note: Prefer handling via RestAccessDeniedHandler in SecurityConfig, but this is a safety net.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<?> accessDenied(AccessDeniedException ex) {
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(body(HttpStatus.FORBIDDEN, "You do not have permission to access this resource"));
+    }
+
+    /**
+     * 500 — Fallback for uncaught errors
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> unhandled(Exception ex) {
-        // You can log here: log.error("Unhandled exception", ex);
+        // TODO: log the exception for diagnostics, e.g., log.error("Unhandled exception", ex);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(body(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error"));
